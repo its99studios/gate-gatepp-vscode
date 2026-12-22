@@ -2,6 +2,9 @@
   "name": "gate-gatepp-vscode",
   "displayName": "GATE/GATE++",
   "version": "1.0.0",
+  "engines": {
+    "vscode": "^1.150.0"
+  },
   "description": "GATE/GATE++ language support for VSCode",
   "publisher": "its99studios",
   "icon": "images/logo.png",
@@ -23,7 +26,11 @@
       {
         "id": "gate",
         "aliases": ["GATE"],
-        "extensions": [".gate"]
+        "extensions": [".gate"],
+        "icon": {
+          "light": "images/gate_icon.png",
+          "dark": "images/gate_icon.png"
+        }
       }
     ]
   },
