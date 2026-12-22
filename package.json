@@ -18,6 +18,15 @@
   },
   "license": "MIT",
   "main": "extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "gate",
+        "aliases": ["GATE"],
+        "extensions": [".gate"]
+      }
+    ]
+  },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
   },
