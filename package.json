@@ -6,8 +6,8 @@
   "publisher": "its99studios",
   "icon": "images/logo.png",
   "categories": [
-		"Programming Languages"
-	],
+    "Programming Languages"
+  ],
   "homepage": "https://github.com/its99studios/gate-gatepp-vscode#readme",
   "bugs": {
     "url": "https://github.com/its99studios/gate-gatepp-vscode/issues"
@@ -20,5 +20,8 @@
   "main": "extension.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^12.0.0"
   }
 }
