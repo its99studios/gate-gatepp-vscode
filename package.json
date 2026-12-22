@@ -1,0 +1,24 @@
+{
+  "name": "gate-gatepp-vscode",
+  "displayName": "GATE/GATE++",
+  "version": "1.0.0",
+  "description": "GATE/GATE++ language support for VSCode",
+  "publisher": "its99studios",
+  "icon": "images/logo.png",
+  "categories": [
+		"Programming Languages"
+	],
+  "homepage": "https://github.com/its99studios/gate-gatepp-vscode#readme",
+  "bugs": {
+    "url": "https://github.com/its99studios/gate-gatepp-vscode/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/its99studios/gate-gatepp-vscode.git"
+  },
+  "license": "MIT",
+  "main": "extension.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  }
+}
