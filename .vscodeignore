@@ -1,0 +1,13 @@
+.vscode/**
+.github/**
+.vscode-test/**
+src/**
+.test-out/**
+out/**
+!out/extension.js
+!out/server.js
+node_modules/**
+.git/**
+.gitignore
+tsconfig.json
+*.vsix
