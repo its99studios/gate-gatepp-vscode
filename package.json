@@ -34,6 +34,16 @@
           "light": "images/gate_icon.png",
           "dark": "images/gate_icon.png"
         }
+      },
+      {
+        "id": "gatepp",
+        "aliases": ["GATE++"],
+        "extensions": [".gatepp"]
+      },
+      {
+        "id": "door",
+        "aliases": ["GATE++ Header"],
+        "extensions": [".door"]
       }
     ],
     "grammars": [
@@ -41,6 +51,16 @@
         "language": "gate",
         "scopeName": "source.gate",
         "path": "./syntaxes/gate.tmLanguage.json"
+      },
+      {
+        "language": "gatepp",
+        "scopeName": "source.gatepp",
+        "path": "./syntaxes/gatepp.tmLanguage.json"
+      },
+      {
+        "language": "door",
+        "scopeName": "source.gatepp",
+        "path": "./syntaxes/gatepp.tmLanguage.json"
       }
     ]
   },
