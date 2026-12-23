@@ -1,0 +1,227 @@
+{
+  "scopeName": "source.gate",
+  "name": "GATE",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#annotations"
+    },
+    {
+      "include": "#node-paths"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#declarations"
+    },
+    {
+      "include": "#gate-keywords"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#constants"
+    },
+    {
+      "include": "#operators"
+    },
+    {
+      "include": "#punctuation"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "name": "comment.line.number-sign.gate",
+      "begin": "#",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.comment.gate"
+        }
+      },
+      "end": "$"
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.triple.double.gate",
+          "begin": "(?i:f)?(\"\"\")",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.begin.gate"
+            }
+          },
+          "end": "(\"\"\")",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.end.gate"
+            }
+          }
+        },
+        {
+          "name": "string.quoted.triple.single.gate",
+          "begin": "(?i:f)?(''')",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.begin.gate"
+            }
+          },
+          "end": "(''')",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.end.gate"
+            }
+          }
+        },
+        {
+          "name": "string.quoted.double.gate",
+          "begin": "(?i:[fr&^])?(\")",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.begin.gate"
+            }
+          },
+          "end": "(\")",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.end.gate"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.gate",
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.gate",
+          "begin": "(?i:[fr&^])?(')",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.begin.gate"
+            }
+          },
+          "end": "(')",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.end.gate"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.gate",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "annotations": {
+      "name": "storage.type.annotation.gate",
+      "match": "@[A-Za-z_][A-Za-z0-9_]*"
+    },
+    "node-paths": {
+      "name": "variable.other.nodepath.gate",
+      "match": "(?<![\\w)\\]])(?:\\$|%)[ \\t]*(?:[A-Za-z_][A-Za-z0-9_/%]*|\"[^\"\\n]*\"|'[^'\\n]*')"
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hexadecimal.gate",
+          "match": "\\b0[xX][0-9A-Fa-f_]+\\b"
+        },
+        {
+          "name": "constant.numeric.binary.gate",
+          "match": "\\b0[bB][01_]+\\b"
+        },
+        {
+          "name": "constant.numeric.float.gate",
+          "match": "\\b(?:[0-9][0-9_]*\\.[0-9_]*|\\.[0-9][0-9_]*)(?:[eE][+-]?[0-9_]+)?\\b"
+        },
+        {
+          "name": "constant.numeric.float.gate",
+          "match": "\\b[0-9][0-9_]*[eE][+-]?[0-9_]+\\b"
+        },
+        {
+          "name": "constant.numeric.integer.gate",
+          "match": "\\b[0-9][0-9_]*\\b"
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "name": "meta.function.gate",
+          "match": "\\b(func)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.function.gate"
+            },
+            "2": {
+              "name": "entity.name.function.gate"
+            }
+          }
+        },
+        {
+          "name": "meta.class.gate",
+          "match": "\\b(class_name|class|struct|interface|trait)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.class.gate"
+            },
+            "2": {
+              "name": "entity.name.type.gate"
+            }
+          }
+        },
+        {
+          "name": "meta.namespace.gate",
+          "match": "\\b(namespace)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.namespace.gate"
+            },
+            "2": {
+              "name": "entity.name.namespace.gate"
+            }
+          }
+        }
+      ]
+    },
+    "gate-keywords": {
+      "name": "keyword.control.gate-only.gate",
+      "match": "\\b(?:struct|interface|trait|namespace|implements|with|pub|priv|override|virtual|final|operator|requires)\\b"
+    },
+    "keywords": {
+      "name": "keyword.control.gate",
+      "match": "\\b(?:if|elif|else|for|while|match|when|break|continue|pass|return|class|class_name|extends|is|in|as|self|super|signal|func|static|const|enum|var|breakpoint|preload|await|assert|void|abstract|and|or|not)\\b"
+    },
+    "constants": {
+      "name": "constant.language.gate",
+      "match": "\\b(?:true|false|null)\\b"
+    },
+    "operators": {
+      "name": "keyword.operator.gate",
+      "match": "\\*\\*=|<<=|>>=|\\.\\.\\.|==|!=|<=|>=|->|=>|:=|\\+=|-=|\\*=|/=|%=|\\*\\*|<<|>>|&&|\\|\\||\\?\\?|\\?\\.|\\?\\[|&=|\\|=|\\|>|\\^=|\\.\\.|[+*/%<>=!&|^~?:-]"
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.section.brackets.gate",
+          "match": "[(){}\\[\\]]"
+        },
+        {
+          "name": "punctuation.separator.gate",
+          "match": "[,.;:]"
+        }
+      ]
+    }
+  }
+}

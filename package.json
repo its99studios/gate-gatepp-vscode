@@ -35,6 +35,13 @@
           "dark": "images/gate_icon.png"
         }
       }
+    ],
+    "grammars": [
+      {
+        "language": "gate",
+        "scopeName": "source.gate",
+        "path": "./syntaxes/gate.tmLanguage.json"
+      }
     ]
   },
   "scripts": {
