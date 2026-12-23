@@ -63,7 +63,36 @@
         "scopeName": "source.gatepp",
         "path": "./syntaxes/gatepp.tmLanguage.json"
       }
-    ]
+    ],
+    "configuration": {
+        "title": "GATE/GATE++",
+        "properties": {
+            "gate-gatepp.enableGateLspConnection": {
+                "type": "boolean",
+                "default": true,
+                "description": "Enable the connection to the GATE Language Server."
+            },
+            "gate-gatepp.enableGateppLspConnection": {
+                "type": "boolean",
+                "default": true,
+                "description": "Enable the connection to the GATE++ Language Server."
+            },
+            "gate-gatepp.gateLspPort": {
+                "type": "number",
+                "default": 6100,
+                "minimum": 1,
+                "maximum": 65535,
+                "description": "TCP port used to connect to the GATE Language Server."
+            },
+            "gate-gatepp.gateppLspPort": {
+                "type": "number",
+                "default": 6105,
+                "minimum": 1,
+                "maximum": 65535,
+                "description": "TCP port used to connect to the GATE++ Language Server."
+            }
+        }
+    }
   },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"

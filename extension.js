@@ -7,8 +7,6 @@ const {
 } = require('vscode-languageclient/node');
 
 const HOST = '127.0.0.1';
-const GATE_PORT = 6100;
-const GATEPP_PORT = 6105;
 const RETRY_INTERVAL_MS = 1000;
 
 const fs = require('fs');
@@ -380,30 +378,40 @@ async function activate(context) {
         return;
     }
 
+    const config = vscode.workspace.getConfiguration('gate-gatepp');
+
     const servers = [
         {
             id: 'gate',
             name: 'GATE',
-            port: GATE_PORT
+            port: config.get('gateLspPort', 6100),
+            connectionEnabled: config.get('enableGateLspConnection', true),
+            projectEnabled: enabledServers.gate
         },
         {
             id: 'gatepp',
             name: 'GATE++',
-            port: GATEPP_PORT
+            port: config.get('gateppLspPort', 6105),
+            connectionEnabled: config.get('enableGateppLspConnection', true),
+            projectEnabled: enabledServers.gatepp
         }
-    ].filter(server => enabledServers[server.id]);
+    ];
 
     for (const server of servers) {
-        log(server.id, 'LSP enabled in project settings.');
-    }
-
-    for (const server of ['gate', 'gatepp']) {
-        if (!enabledServers[server]) {
-            log(server, 'LSP disabled in project settings. Skipping startup.');
+        if (!server.connectionEnabled) {
+            log(server.id, 'Connection disabled in VS Code settings. Skipping startup.');
+        } else if (!server.projectEnabled) {
+            log(server.id, 'LSP disabled in Godot project settings. Skipping startup.');
+        } else {
+            log(server.id, 'LSP connection enabled.');
         }
     }
 
     for (const server of servers) {
+        if (!server.connectionEnabled || !server.projectEnabled) {
+            continue;
+        }
+
         log(server.id, 'Extension activated.');
         log(server.id, `VS Code version: ${vscode.version}`);
         log(server.id, `Endpoint: ${HOST}:${server.port}`);
