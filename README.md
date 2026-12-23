@@ -16,3 +16,5 @@ Use `.gate` for GATE files, `.gatepp` for GATE++ files, and `.door` for GATE++ h
 - **Code completion** that is context-aware
 - **Hover information** for supported language elements
 - **LSP Integration**
+
+**NOTE: Currently, `.door` files do not support any LSP features due to the current GATE++ implementation. Support is in-development.**
