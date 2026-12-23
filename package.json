@@ -39,12 +39,20 @@
       {
         "id": "gatepp",
         "aliases": ["GATE++"],
-        "extensions": [".gatepp"]
+        "extensions": [".gatepp"],
+        "icon": {
+          "light": "images/gatepp_icon.png",
+          "dark": "images/gatepp_icon.png"
+        }
       },
       {
         "id": "door",
         "aliases": ["GATE++ Header"],
-        "extensions": [".door"]
+        "extensions": [".door"],
+        "icon": {
+          "light": "images/gatepp_icon.png",
+          "dark": "images/gatepp_icon.png"
+        }
       }
     ],
     "grammars": [
