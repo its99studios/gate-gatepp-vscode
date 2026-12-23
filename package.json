@@ -22,7 +22,8 @@
   "license": "MIT",
   "main": "extension.js",
   "activationEvents": [
-    "onLanguage:gate"
+    "onLanguage:gate",
+    "onLanguage:gatepp"
   ],
   "contributes": {
     "languages": [
