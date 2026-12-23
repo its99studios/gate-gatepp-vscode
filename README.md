@@ -1,7 +1,7 @@
 # GATE/GATE++
 This is a VSCode plugin for [GATE](https://github.com/Blade67/GATE)/[GATE++](https://github.com/its99studios/GATEPP) integration.
 
-![GATE/GATE++ extension logo.](images/logo.svg)
+![GATE/GATE++ extension logo.](images/logo.png)
 
 GATE is a GDScript superset for the Godot Engine that adds extra features while compiling down to plain GDScript.
 
