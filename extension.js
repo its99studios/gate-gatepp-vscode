@@ -28,18 +28,36 @@ function readProjectSettings() {
         return null;
     }
 
-    const projectFolder = workspaceFolders.find(folder =>
-        fs.existsSync(path.join(folder.uri.fsPath, 'project.godot'))
-    );
+    let projectPath = null;
 
-    if (!projectFolder) {
-        return null;
+    for (const folder of workspaceFolders) {
+        let currentPath = folder.uri.fsPath;
+
+        while (true) {
+            const candidate = path.join(currentPath, 'project.godot');
+
+            if (fs.existsSync(candidate)) {
+                projectPath = candidate;
+                break;
+            }
+
+            const parentPath = path.dirname(currentPath);
+
+            if (parentPath === currentPath) {
+                break;
+            }
+
+            currentPath = parentPath;
+        }
+
+        if (projectPath) {
+            break;
+        }
     }
 
-    const projectPath = path.join(
-        projectFolder.uri.fsPath,
-        'project.godot'
-    );
+    if (!projectPath) {
+        return null;
+    }
 
     const contents = fs.readFileSync(projectPath, 'utf8');
 
