@@ -9,6 +9,9 @@ const {
 const HOST = '127.0.0.1';
 const GATE_PORT = 6100;
 const GATEPP_PORT = 6105;
+const RETRY_INTERVAL_MS = 1000;
+
+let shuttingDown = false;
 
 let clients = [];
 
@@ -86,79 +89,124 @@ function createWireLogger(serverName, direction) {
 }
 
 function createServerOptions(serverName, port) {
-    return () => new Promise((resolve, reject) => {
-        log(serverName, `Connecting to ${HOST}:${port}...`);
+    return async () => {
+        let loggedUnavailable = false;
 
-        const socket = net.createConnection({ host: HOST, port });
+        while (!shuttingDown) {
+            try {
+                return await new Promise((resolve, reject) => {
+                    const socket = net.createConnection({
+                        host: HOST,
+                        port
+                    });
 
-        let connected = false;
+                    let connected = false;
 
-        socket.once('connect', () => {
-            connected = true;
+                    socket.once('connect', () => {
+                        connected = true;
 
-            log(serverName, `Connected to ${HOST}:${port}.`);
+                        log(serverName, `Connected to ${HOST}:${port}.`);
 
-            const logIncoming = createWireLogger(
-                serverName,
-                `${serverName.toUpperCase()} → VS CODE`
-            );
+                        const logIncoming = createWireLogger(
+                            serverName,
+                            `${serverName.toUpperCase()} → VS CODE`
+                        );
 
-            const logOutgoing = createWireLogger(
-                serverName,
-                `VS CODE → ${serverName.toUpperCase()}`
-            );
+                        const logOutgoing = createWireLogger(
+                            serverName,
+                            `VS CODE → ${serverName.toUpperCase()}`
+                        );
 
-            // Observe incoming data without consuming it.
-            socket.on('data', logIncoming);
+                        socket.on('data', logIncoming);
 
-            // Observe outgoing writes without changing their arguments.
-            const originalWrite = socket.write.bind(socket);
+                        const originalWrite = socket.write.bind(socket);
 
-            socket.write = function (...args) {
-                const chunk = args[0];
-                const encoding = typeof args[1] === 'string'
-                    ? args[1]
-                    : undefined;
+                        socket.write = function (...args) {
+                            const chunk = args[0];
+                            const encoding = typeof args[1] === 'string'
+                                ? args[1]
+                                : undefined;
 
-                if (
-                    typeof chunk === 'string' ||
-                    Buffer.isBuffer(chunk) ||
-                    ArrayBuffer.isView(chunk)
-                ) {
-                    logOutgoing(
-                        typeof chunk === 'string'
-                            ? Buffer.from(chunk, encoding)
-                            : Buffer.from(chunk.buffer || chunk,
-                                chunk.byteOffset || 0,
-                                chunk.byteLength)
-                    );
+                            if (
+                                typeof chunk === 'string' ||
+                                Buffer.isBuffer(chunk) ||
+                                ArrayBuffer.isView(chunk)
+                            ) {
+                                logOutgoing(
+                                    typeof chunk === 'string'
+                                        ? Buffer.from(chunk, encoding)
+                                        : Buffer.from(
+                                            chunk.buffer || chunk,
+                                            chunk.byteOffset || 0,
+                                            chunk.byteLength
+                                        )
+                                );
+                            }
+
+                            return originalWrite(...args);
+                        };
+
+                        resolve({
+                            reader: socket,
+                            writer: socket
+                        });
+                    });
+
+                    socket.on('error', error => {
+                        if (!connected) {
+                            socket.destroy();
+                            reject(error);
+                            return;
+                        }
+
+                        logError(serverName, 'TCP socket error.', error);
+                    });
+
+                    socket.on('close', hadError => {
+                        if (connected) {
+                            log(
+                                serverName,
+                                `TCP connection closed. Had error: ${hadError}.`
+                            );
+                        }
+                    });
+
+                    socket.on('end', () => {
+                        if (connected) {
+                            log(serverName, 'Server closed the TCP connection.');
+                        }
+                    });
+                });
+            } catch (error) {
+                if (shuttingDown) {
+                    break;
                 }
 
-                return originalWrite(...args);
-            };
+                if (!loggedUnavailable) {
+                    log(
+                        serverName,
+                        `Server unavailable at ${HOST}:${port}. Retrying...`
+                    );
 
-            resolve({
-                reader: socket,
-                writer: socket
-            });
-        });
+                    logError(
+                        serverName,
+                        'Initial TCP connection failed.',
+                        error
+                    );
 
-        socket.on('error', error => {
-            logError(serverName, 'TCP socket error.', error);
+                    loggedUnavailable = true;
+                }
 
-            if (!connected) {
-                reject(error);
+                await new Promise(resolve =>
+                    setTimeout(resolve, RETRY_INTERVAL_MS)
+                );
             }
-        });
+        }
 
-        socket.on('close', hadError => {
-            log(serverName, `TCP connection closed. Had error: ${hadError}.`);
-        });
-
-        socket.on('end', () => {
-            log(serverName, 'Server closed the TCP connection.');
-        });
-    });
+        throw new Error(
+            `${serverName} connection cancelled: extension is shutting down.`
+        );
+    };
 }
 
 function createClientOptions(serverName) {
@@ -260,25 +308,33 @@ async function activate(context) {
         client.setTrace(Trace.Verbose);
         clients.push(client);
 
-        try {
-            log(server.id, 'Starting language client...');
-            await client.start();
-            log(server.id, 'Language client started successfully.');
-        } catch (error) {
-            logError(
-                server.id,
-                'Failed to start language client.',
-                error
-            );
+        log(server.id, 'Starting language client...');
 
-            vscode.window.showErrorMessage(
-                `${server.name} Language Server failed: ${error.message}`
-            );
-        }
+        client.start()
+            .then(() => {
+                log(server.id, 'Language client started successfully.');
+            })
+            .catch(error => {
+                if (shuttingDown) {
+                    return;
+                }
+
+                logError(
+                    server.id,
+                    'Failed to start language client.',
+                    error
+                );
+
+                vscode.window.showErrorMessage(
+                    `${server.name} Language Server failed: ${error.message}`
+                );
+            });
     }
 }
 
 async function deactivate() {
+    shuttingDown = true;
+
     for (const client of clients) {
         try {
             await client.stop();
