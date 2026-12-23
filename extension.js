@@ -7,26 +7,31 @@ const {
 } = require('vscode-languageclient/node');
 
 const HOST = '127.0.0.1';
-const PORT = 6100;
+const GATE_PORT = 6100;
+const GATEPP_PORT = 6105;
 
-let client;
-let output;
-let wireOutput;
+let clients = [];
 
-function log(message) {
-    output?.info(`[GATE] ${message}`);
+const outputs = {};
+const wireOutputs = {};
+
+function log(serverName, message) {
+    outputs[serverName]?.info(`[${serverName.toUpperCase()}] ${message}`);
 }
 
-function logError(message, error) {
-    output?.error(`[GATE] ${message}`);
+function logError(serverName, message, error) {
+    outputs[serverName]?.error(`[${serverName.toUpperCase()}] ${message}`);
 
     if (error) {
-        output?.error(error.stack || error.message || String(error));
+        outputs[serverName]?.error(
+            error.stack || error.message || String(error)
+        );
     }
 }
 
 // Reassembles LSP messages from potentially fragmented TCP chunks.
-function createWireLogger(direction) {
+function createWireLogger(serverName, direction) {
+    const wireOutput = wireOutputs[serverName];
     let pending = Buffer.alloc(0);
 
     return chunk => {
@@ -51,9 +56,9 @@ function createWireLogger(direction) {
             const match = header.match(/Content-Length:\s*(\d+)/i);
 
             if (!match) {
-                wireOutput.error(
-                    `[${direction}] Invalid LSP header:\n${header}`
-                );
+                wireOutput?.error(
+                `[${direction}] Invalid LSP header:\n${header}`
+            );
 
                 pending = pending.subarray(separator + 4);
                 continue;
@@ -71,7 +76,7 @@ function createWireLogger(direction) {
                 .subarray(bodyStart, messageEnd)
                 .toString('utf8');
 
-            wireOutput.info(
+            wireOutput?.info(
                 `[${direction}] ${header}\n${body}`
             );
 
@@ -80,24 +85,28 @@ function createWireLogger(direction) {
     };
 }
 
-function createServerOptions() {
+function createServerOptions(serverName, port) {
     return () => new Promise((resolve, reject) => {
-        log(`Connecting to ${HOST}:${PORT}...`);
+        log(serverName, `Connecting to ${HOST}:${port}...`);
 
-        const socket = net.createConnection({
-            host: HOST,
-            port: PORT
-        });
+        const socket = net.createConnection({ host: HOST, port });
 
         let connected = false;
 
         socket.once('connect', () => {
             connected = true;
 
-            log(`Connected to ${HOST}:${PORT}.`);
+            log(serverName, `Connected to ${HOST}:${port}.`);
 
-            const logIncoming = createWireLogger('GATE → VS CODE');
-            const logOutgoing = createWireLogger('VS CODE → GATE');
+            const logIncoming = createWireLogger(
+                serverName,
+                `${serverName.toUpperCase()} → VS CODE`
+            );
+
+            const logOutgoing = createWireLogger(
+                serverName,
+                `VS CODE → ${serverName.toUpperCase()}`
+            );
 
             // Observe incoming data without consuming it.
             socket.on('data', logIncoming);
@@ -135,7 +144,7 @@ function createServerOptions() {
         });
 
         socket.on('error', error => {
-            logError('TCP socket error.', error);
+            logError(serverName, 'TCP socket error.', error);
 
             if (!connected) {
                 reject(error);
@@ -143,55 +152,56 @@ function createServerOptions() {
         });
 
         socket.on('close', hadError => {
-            log(`TCP connection closed. Had error: ${hadError}.`);
+            log(serverName, `TCP connection closed. Had error: ${hadError}.`);
         });
 
         socket.on('end', () => {
-            log('GATE closed the TCP connection.');
+            log(serverName, 'Server closed the TCP connection.');
         });
     });
 }
 
-function createClientOptions() {
+function createClientOptions(serverName) {
     return {
         documentSelector: [
             {
                 scheme: 'file',
-                language: 'gate'
+                language: serverName
             }
         ],
 
-        outputChannel: output,
+        outputChannel: outputs[serverName],
 
         middleware: {
             didOpen(document, next) {
-                log(`Opened: ${document.uri.toString()}`);
+                log(serverName, `Opened: ${document.uri.toString()}`);
                 return next(document);
             },
 
             didChange(event, next) {
-                log(`Changed: ${event.document.uri.toString()}`);
+                log(serverName, `Changed: ${event.document.uri.toString()}`);
                 return next(event);
             },
 
             didSave(document, next) {
-                log(`Saved: ${document.uri.toString()}`);
+                log(serverName, `Saved: ${document.uri.toString()}`);
                 return next(document);
             },
 
             didClose(document, next) {
-                log(`Closed: ${document.uri.toString()}`);
+                log(serverName, `Closed: ${document.uri.toString()}`);
                 return next(document);
             },
 
             handleDiagnostics(uri, diagnostics, next) {
                 log(
-                    `Diagnostics received for ${uri.toString()}: ` +
-                    `${diagnostics.length}`
+                    serverName,
+                    `Diagnostics received for ${uri.toString()}: ${diagnostics.length}`
                 );
 
                 for (const diagnostic of diagnostics) {
                     log(
+                        serverName,
                         `${diagnostic.message} ` +
                         `(line ${diagnostic.range.start.line + 1}, ` +
                         `column ${diagnostic.range.start.character + 1})`
@@ -205,53 +215,79 @@ function createClientOptions() {
 }
 
 async function activate(context) {
-    output = vscode.window.createOutputChannel('GATE', {
-        log: true
-    });
-
-    wireOutput = vscode.window.createOutputChannel('GATE Wire', {
-        log: true
-    });
-
-    context.subscriptions.push(output, wireOutput);
-
-    log('Extension activated.');
-    log(`VS Code version: ${vscode.version}`);
-    log(`GATE endpoint: ${HOST}:${PORT}`);
-
-    client = new LanguageClient(
-        'gate',
-        'GATE Language Server',
-        createServerOptions(),
-        createClientOptions()
-    );
-
-    client.setTrace(Trace.Verbose);
-
-    try {
-        log('Starting language client...');
-        await client.start();
-        log('Language client started successfully.');
-    } catch (error) {
-        logError('Failed to start language client.', error);
-
-        vscode.window.showErrorMessage(
-            `GATE Language Server failed: ${error.message}`
+    for (const serverName of ['gate', 'gatepp']) {
+        outputs[serverName] = vscode.window.createOutputChannel(
+            serverName.toUpperCase(),
+            { log: true }
         );
+
+        wireOutputs[serverName] = vscode.window.createOutputChannel(
+            `${serverName.toUpperCase()} Wire`,
+            { log: true }
+        );
+
+        context.subscriptions.push(
+            outputs[serverName],
+            wireOutputs[serverName]
+        );
+    }
+
+    const servers = [
+        {
+            id: 'gate',
+            name: 'GATE',
+            port: GATE_PORT
+        },
+        {
+            id: 'gatepp',
+            name: 'GATE++',
+            port: GATEPP_PORT
+        }
+    ];
+
+    for (const server of servers) {
+        log(server.id, 'Extension activated.');
+        log(server.id, `VS Code version: ${vscode.version}`);
+        log(server.id, `Endpoint: ${HOST}:${server.port}`);
+
+        const client = new LanguageClient(
+            server.id,
+            `${server.name} Language Server`,
+            createServerOptions(server.id, server.port),
+            createClientOptions(server.id)
+        );
+
+        client.setTrace(Trace.Verbose);
+        clients.push(client);
+
+        try {
+            log(server.id, 'Starting language client...');
+            await client.start();
+            log(server.id, 'Language client started successfully.');
+        } catch (error) {
+            logError(
+                server.id,
+                'Failed to start language client.',
+                error
+            );
+
+            vscode.window.showErrorMessage(
+                `${server.name} Language Server failed: ${error.message}`
+            );
+        }
     }
 }
 
 async function deactivate() {
-    if (client) {
+    for (const client of clients) {
         try {
             await client.stop();
-            log('Language client stopped.');
         } catch (error) {
-            logError('Error stopping language client.', error);
+            console.error('Error stopping language client:', error);
         }
-
-        client = undefined;
     }
+
+    clients = [];
 }
 
 module.exports = {
