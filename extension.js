@@ -11,12 +11,82 @@ const GATE_PORT = 6100;
 const GATEPP_PORT = 6105;
 const RETRY_INTERVAL_MS = 1000;
 
+const fs = require('fs');
+const path = require('path');
+
 let shuttingDown = false;
 
 let clients = [];
 
 const outputs = {};
 const wireOutputs = {};
+
+function readProjectSettings() {
+    const workspaceFolders = vscode.workspace.workspaceFolders;
+
+    if (!workspaceFolders?.length) {
+        return null;
+    }
+
+    const projectFolder = workspaceFolders.find(folder =>
+        fs.existsSync(path.join(folder.uri.fsPath, 'project.godot'))
+    );
+
+    if (!projectFolder) {
+        return null;
+    }
+
+    const projectPath = path.join(
+        projectFolder.uri.fsPath,
+        'project.godot'
+    );
+
+    const contents = fs.readFileSync(projectPath, 'utf8');
+
+    function getSetting(section, key, defaultValue = false) {
+        let currentSection = '';
+
+        for (const line of contents.split(/\r?\n/)) {
+            const trimmed = line.trim();
+
+            if (!trimmed || trimmed.startsWith(';') || trimmed.startsWith('#')) {
+                continue;
+            }
+
+            const sectionMatch = trimmed.match(/^\[([^\]]+)\]$/);
+
+            if (sectionMatch) {
+                currentSection = sectionMatch[1];
+                continue;
+            }
+
+            if (currentSection !== section) {
+                continue;
+            }
+
+            const separator = trimmed.indexOf('=');
+
+            if (separator === -1) {
+                continue;
+            }
+
+            const settingKey = trimmed.slice(0, separator).trim();
+
+            if (settingKey !== key) {
+                continue;
+            }
+
+            return trimmed.slice(separator + 1).trim() === 'true';
+        }
+
+        return defaultValue;
+    }
+
+    return {
+        gate: getSetting('gate', 'lsp/enabled'),
+        gatepp: getSetting('gatepp', 'lsp/enabled')
+    };
+}
 
 function log(serverName, message) {
     outputs[serverName]?.info(`[${serverName.toUpperCase()}] ${message}`);
@@ -280,6 +350,18 @@ async function activate(context) {
         );
     }
 
+    shuttingDown = false;
+
+    const enabledServers = readProjectSettings();
+
+    if (!enabledServers) {
+        vscode.window.showWarningMessage(
+            'GATE/GATE++: No Godot project.godot found in the workspace.'
+        );
+
+        return;
+    }
+
     const servers = [
         {
             id: 'gate',
@@ -291,7 +373,17 @@ async function activate(context) {
             name: 'GATE++',
             port: GATEPP_PORT
         }
-    ];
+    ].filter(server => enabledServers[server.id]);
+
+    for (const server of servers) {
+        log(server.id, 'LSP enabled in project settings.');
+    }
+
+    for (const server of ['gate', 'gatepp']) {
+        if (!enabledServers[server]) {
+            log(server, 'LSP disabled in project settings. Skipping startup.');
+        }
+    }
 
     for (const server of servers) {
         log(server.id, 'Extension activated.');
