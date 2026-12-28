@@ -178,7 +178,7 @@
     },
     "alias-declarations": {
       "name": "meta.declaration.alias.gatepp",
-      "match": "\\\\b(aka)\\\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "match": "\\b(aka)\\s+([A-Za-z_][A-Za-z0-9_]*)",
       "captures": {
         "1": {
           "name": "keyword.other.alias.gatepp"
