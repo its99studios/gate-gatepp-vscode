@@ -33,6 +33,9 @@
       "include": "#inferred-declarations"
     },
     {
+      "include": "#alias-declarations"
+    },
+    {
       "include": "#gatepp-keywords"
     },
     {
@@ -66,53 +69,51 @@
       "name": "keyword.operator.comparison.strict.gatepp",
       "match": "===|!=="
     },
-    
-	"node-references": {
-		"name": "meta.variable.node-reference.gatepp",
-		"begin": "(\\$\\()",
-		"beginCaptures": {
-			"1": {
-			"name": "punctuation.section.arguments.begin.gatepp"
-			}
-		},
-		"end": "(\\))",
-		"endCaptures": {
-			"1": {
-			"name": "punctuation.section.arguments.end.gatepp"
-			}
-		},
-		"patterns": [
-			{
-			"match": "^\\s*([A-Za-z_][A-Za-z0-9_]*)",
-			"captures": {
-				"1": {
-				"name": "variable.other.declaration.gatepp"
-				}
-			}
-			},
-			{
-			"match": ",\\s*([A-Za-z_][A-Za-z0-9_]*)",
-			"captures": {
-				"1": {
-				"name": "entity.name.type.gatepp"
-				}
-			}
-			},
-			{
-			"match": ",",
-			"name": "punctuation.separator.gatepp"
-			},
-			{
-			"name": "keyword.declaration.function.gatepp",
-			"match": "\\bfunc\\b"
-			},
-			{
-			"name": "keyword.declaration.tick.gatepp",
-			"match": "\\btick\\b"
-			}
-		]
-	},
-
+    "node-references": {
+      "name": "meta.variable.node-reference.gatepp",
+      "begin": "(\\$\\()",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.section.arguments.begin.gatepp"
+        }
+      },
+      "end": "(\\))",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.section.arguments.end.gatepp"
+        }
+      },
+      "patterns": [
+        {
+          "match": "^\\s*([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "variable.other.declaration.gatepp"
+            }
+          }
+        },
+        {
+          "match": ",\\s*([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "entity.name.type.gatepp"
+            }
+          }
+        },
+        {
+          "match": ",",
+          "name": "punctuation.separator.gatepp"
+        },
+        {
+          "name": "keyword.declaration.function.gatepp",
+          "match": "\\bfunc\\b"
+        },
+        {
+          "name": "keyword.declaration.tick.gatepp",
+          "match": "\\btick\\b"
+        }
+      ]
+    },
     "return-type-first-functions": {
       "name": "meta.function.declaration.gatepp",
       "match": "\\b(func)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()",
@@ -174,6 +175,18 @@
           "match": "\\b(?:tick|let|include|incomplete|public|private)\\b"
         }
       ]
+    },
+    "alias-declarations": {
+      "name": "meta.declaration.alias.gatepp",
+      "match": "\\\\b(aka)\\\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.alias.gatepp"
+        },
+        "2": {
+          "name": "entity.name.type.alias.gatepp"
+        }
+      }
     }
   }
 }
