@@ -17,6 +17,7 @@ const path = require('path');
 
 let shuttingDown = false;
 let clients = [];
+const connectionStates = {};
 const sockets = new Set();
 
 const outputs = {};
@@ -345,7 +346,7 @@ function createServerOptions(serverName, port, wireLoggingEnabled) {
     };
 }
 
-function createClientOptions(serverName) {
+function createClientOptions(serverName, state) {
     const restartTimes = [];
 
     return {
@@ -388,7 +389,7 @@ function createClientOptions(serverName) {
             },
 
             closed() {
-                if (shuttingDown) {
+                if (shuttingDown || state.ignored || state.retrying) {
                     return {
                         action: CloseAction.DoNotRestart,
                         handled: true
@@ -407,12 +408,10 @@ function createClientOptions(serverName) {
                 if (restartTimes.length >= MAX_RESTARTS) {
                     log(
                         serverName,
-                        `Restart limit reached (${MAX_RESTARTS} in ${RESTART_WINDOW_MS / 1000}s). Automatic restarts stopped.`
+                        `Restart limit reached (${MAX_RESTARTS} in ${RESTART_WINDOW_MS / 1000}s). Waiting for a manual decision.`
                     );
 
-                    vscode.window.showWarningMessage(
-                        `${serverName} Language Server stopped restarting after repeated connection failures. Reload the VS Code window to try again.`
-                    );
+                    offerConnectionChoice(state);
 
                     return {
                         action: CloseAction.DoNotRestart,
@@ -490,6 +489,117 @@ async function disposeClient(record) {
     }
 }
 
+async function startServer(server, state) {
+    if (shuttingDown || state.retrying) {
+        return;
+    }
+
+    const client = new LanguageClient(
+        server.id,
+        `${server.name} Language Server`,
+        createServerOptions(server.id, server.port, state.wireLoggingEnabled),
+        createClientOptions(server.id, state)
+    );
+
+    const record = {
+        client,
+        serverName: server.id,
+        startPromise: null,
+        disposed: false
+    };
+
+    state.record = record;
+    clients.push(record);
+
+    log(server.id, 'Starting language client...');
+
+    record.startPromise = client.start()
+        .then(() => {
+            log(server.id, 'Language client started successfully.');
+        })
+        .catch(async error => {
+            clients = clients.filter(item => item !== record);
+
+            if (state.record === record) {
+                state.record = null;
+            }
+
+            if (!shuttingDown) {
+                logError(
+                    server.id,
+                    'Failed to start language client.',
+                    error
+                );
+
+                await disposeClient(record);
+                offerConnectionChoice(state);
+            } else {
+                await disposeClient(record);
+            }
+        });
+
+    return record.startPromise;
+}
+
+function offerConnectionChoice(state) {
+    if (shuttingDown || state.ignored || state.promptOpen) {
+        return;
+    }
+
+    state.promptOpen = true;
+
+    const serverName = state.server.name;
+
+    vscode.window.showWarningMessage(
+        `${serverName} Language Server is unavailable after repeated connection failures.`,
+        'Retry',
+        'Ignore'
+    ).then(async choice => {
+        state.promptOpen = false;
+
+        if (shuttingDown) {
+            return;
+        }
+
+        if (choice === 'Ignore') {
+            state.ignored = true;
+            log(state.server.id, 'Connection ignored for this VS Code session. Use the retry command to reconnect.');
+            return;
+        }
+
+        if (choice === 'Retry') {
+            await retryServer(state);
+        }
+    });
+}
+
+async function retryServer(state) {
+    if (shuttingDown || state.retrying) {
+        return;
+    }
+
+    state.retrying = true;
+    state.ignored = false;
+    state.restartTimes.length = 0;
+
+    try {
+        const previousRecord = state.record;
+        state.record = null;
+
+        if (previousRecord) {
+            clients = clients.filter(item => item !== previousRecord);
+            await disposeClient(previousRecord);
+        }
+
+        if (!shuttingDown) {
+            log(state.server.id, 'Manual reconnection requested.');
+            await startServer(state.server, state);
+        }
+    } finally {
+        state.retrying = false;
+    }
+}
+
 async function activate(context) {
     for (const serverName of ['gate', 'gatepp']) {
         outputs[serverName] = vscode.window.createOutputChannel(
@@ -556,6 +666,34 @@ async function activate(context) {
     }
 
     for (const server of servers) {
+        const state = {
+            server,
+            restartTimes: [],
+            record: null,
+            ignored: false,
+            retrying: false,
+            promptOpen: false,
+            wireLoggingEnabled
+        };
+
+        connectionStates[server.id] = state;
+
+        if (server.id === 'gate') {
+            context.subscriptions.push(
+                vscode.commands.registerCommand(
+                    'gate-gatepp.retryGateConnection',
+                    () => retryServer(state)
+                )
+            );
+        } else {
+            context.subscriptions.push(
+                vscode.commands.registerCommand(
+                    'gate-gatepp.retryGateppConnection',
+                    () => retryServer(state)
+                )
+            );
+        }
+
         if (!server.connectionEnabled || !server.projectEnabled) {
             continue;
         }
@@ -564,45 +702,7 @@ async function activate(context) {
         log(server.id, `VS Code version: ${vscode.version}`);
         log(server.id, `Endpoint: ${HOST}:${server.port}`);
 
-        const client = new LanguageClient(
-            server.id,
-            `${server.name} Language Server`,
-            createServerOptions(server.id, server.port, wireLoggingEnabled),
-            createClientOptions(server.id)
-        );
-
-        const record = {
-            client,
-            serverName: server.id,
-            startPromise: null,
-            disposed: false
-        };
-
-        clients.push(record);
-
-        log(server.id, 'Starting language client...');
-
-        record.startPromise = client.start()
-            .then(() => {
-                log(server.id, 'Language client started successfully.');
-            })
-            .catch(async error => {
-                clients = clients.filter(item => item !== record);
-
-                if (!shuttingDown) {
-                    logError(
-                        server.id,
-                        'Failed to start language client.',
-                        error
-                    );
-
-                    vscode.window.showErrorMessage(
-                        `${server.name} Language Server failed: ${error.message}`
-                    );
-                }
-
-                await disposeClient(record);
-            });
+        startServer(server, state);
     }
 }
 
