@@ -172,7 +172,7 @@
       "patterns": [
         {
           "name": "keyword.control.gatepp",
-          "match": "\\b(?:tick|let|include|incomplete|public|private)\\b"
+          "match": "\\\\b(?:tick|let|include|incomplete|pub|priv)\\\\b"
         }
       ]
     },
