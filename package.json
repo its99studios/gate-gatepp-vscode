@@ -23,7 +23,9 @@
   "main": "extension.js",
   "activationEvents": [
     "onLanguage:gate",
-    "onLanguage:gatepp"
+    "onLanguage:gatepp",
+    "onCommand:gate-gatepp.retryGateConnection",
+    "onCommand:gate-gatepp.retryGateppConnection"
   ],
   "contributes": {
     "languages": [
