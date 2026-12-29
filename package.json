@@ -129,7 +129,24 @@
         "command": "gate-gatepp.retryGateppConnection",
         "title": "GATE++: Retry Language Server Connection"
       }
-    ]
+    ],
+    "configurationDefaults": {
+      "[gate]": {
+        "editor.insertSpaces": true,
+        "editor.detectIndentation": false,
+        "editor.tabSize": 4
+      },
+      "[gatepp]": {
+        "editor.insertSpaces": true,
+        "editor.detectIndentation": false,
+        "editor.tabSize": 4
+      },
+      "[door]": {
+        "editor.insertSpaces": true,
+        "editor.detectIndentation": false,
+        "editor.tabSize": 4
+      }
+    }
   },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
