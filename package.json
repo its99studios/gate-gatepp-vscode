@@ -132,17 +132,17 @@
     ],
     "configurationDefaults": {
       "[gate]": {
-        "editor.insertSpaces": true,
+        "editor.insertSpaces": false,
         "editor.detectIndentation": false,
         "editor.tabSize": 4
       },
       "[gatepp]": {
-        "editor.insertSpaces": true,
+        "editor.insertSpaces": false,
         "editor.detectIndentation": false,
         "editor.tabSize": 4
       },
       "[door]": {
-        "editor.insertSpaces": true,
+        "editor.insertSpaces": false,
         "editor.detectIndentation": false,
         "editor.tabSize": 4
       }
