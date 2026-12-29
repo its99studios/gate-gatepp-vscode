@@ -3,6 +3,12 @@
   "name": "GATE++",
   "patterns": [
     {
+      "include": "#transformer-declarations"
+    },
+    {
+      "include": "#versioning-declarations"
+    },
+    {
       "include": "#error-annotations"
     },
     {
@@ -172,7 +178,7 @@
       "patterns": [
         {
           "name": "keyword.control.gatepp",
-          "match": "\\\\b(?:tick|let|include|incomplete|pub|priv)\\\\b"
+          "match": "\\\\b(?:tick|let|include|incomplete|pub|priv|versioning|transformer|part|whole|additive)\\\\b"
         }
       ]
     },
@@ -185,6 +191,36 @@
         },
         "2": {
           "name": "entity.name.type.alias.gatepp"
+        }
+      }
+    },
+    "versioning-declarations": {
+      "name": "meta.declaration.versioning.gatepp",
+      "match": "\\\\b(versioning)\\\\s+([A-Za-z_][A-Za-z0-9_]*)\\\\s*(?=\\\\()",
+      "captures": {
+        "1": {
+          "name": "keyword.declaration.versioning.gatepp"
+        },
+        "2": {
+          "name": "entity.name.type.versioning.gatepp"
+        }
+      }
+    },
+    "transformer-declarations": {
+      "name": "meta.declaration.transformer.gatepp",
+      "match": "\\\\b(transformer)\\\\s+(part|whole|additive)\\\\s+([A-Za-z_][A-Za-z0-9_]*)\\\\s+([A-Za-z_][A-Za-z0-9_]*)\\\\s*->",
+      "captures": {
+        "1": {
+          "name": "keyword.declaration.transformer.gatepp"
+        },
+        "2": {
+          "name": "keyword.control.transformer-mode.gatepp"
+        },
+        "3": {
+          "name": "entity.name.type.gatepp"
+        },
+        "4": {
+          "name": "entity.name.function.transformer.gatepp"
         }
       }
     }
