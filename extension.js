@@ -623,7 +623,7 @@ function registerIndentationConversion(context) {
 
             for (let lineNumber = 0; lineNumber < event.document.lineCount; lineNumber++) {
                 const line = event.document.lineAt(lineNumber);
-                const indentation = line.text.match(/^[ \\t]+/)?.[0];
+                const indentation = line.text.match(/^[ \t]+/)?.[0];
 
                 if (!indentation || !indentation.includes(' ')) {
                     continue;
@@ -632,7 +632,7 @@ function registerIndentationConversion(context) {
                 let visualColumn = 0;
 
                 for (const character of indentation) {
-                    visualColumn = character === '\\t'
+                    visualColumn = character === '\t'
                         ? visualColumn + tabSize - (visualColumn % tabSize)
                         : visualColumn + 1;
                 }
@@ -644,7 +644,7 @@ function registerIndentationConversion(context) {
                     const nextTabStop = column + tabSize - (column % tabSize);
 
                     if (nextTabStop <= visualColumn) {
-                        converted += '\\t';
+                        converted += '\t';
                         column = nextTabStop;
                     } else {
                         converted += ' ';
