@@ -600,6 +600,78 @@ async function retryServer(state) {
     }
 }
 
+function registerIndentationConversion(context) {
+    const supportedLanguages = new Set(['gate', 'gatepp', 'door']);
+
+    context.subscriptions.push(
+        vscode.workspace.onWillSaveTextDocument(event => {
+            if (!supportedLanguages.has(event.document.languageId)) {
+                return;
+            }
+
+            const config = vscode.workspace.getConfiguration(
+                'gate-gatepp',
+                event.document.uri
+            );
+
+            if (!config.get('convertIndentationToTabsOnSave', true)) {
+                return;
+            }
+
+            const tabSize = Math.max(1, Number(event.document.getOptions().tabSize) || 4);
+            const edits = [];
+
+            for (let lineNumber = 0; lineNumber < event.document.lineCount; lineNumber++) {
+                const line = event.document.lineAt(lineNumber);
+                const indentation = line.text.match(/^[ \\t]+/)?.[0];
+
+                if (!indentation || !indentation.includes(' ')) {
+                    continue;
+                }
+
+                let visualColumn = 0;
+
+                for (const character of indentation) {
+                    visualColumn = character === '\\t'
+                        ? visualColumn + tabSize - (visualColumn % tabSize)
+                        : visualColumn + 1;
+                }
+
+                let converted = '';
+                let column = 0;
+
+                while (column < visualColumn) {
+                    const nextTabStop = column + tabSize - (column % tabSize);
+
+                    if (nextTabStop <= visualColumn) {
+                        converted += '\\t';
+                        column = nextTabStop;
+                    } else {
+                        converted += ' ';
+                        column++;
+                    }
+                }
+
+                if (converted !== indentation) {
+                    edits.push(
+                        vscode.TextEdit.replace(
+                            new vscode.Range(
+                                new vscode.Position(lineNumber, 0),
+                                new vscode.Position(lineNumber, indentation.length)
+                            ),
+                            converted
+                        )
+                    );
+                }
+            }
+
+            if (edits.length) {
+                event.waitUntil(Promise.resolve(edits));
+            }
+        })
+    );
+}
+
 async function activate(context) {
     for (const serverName of ['gate', 'gatepp']) {
         outputs[serverName] = vscode.window.createOutputChannel(
@@ -619,6 +691,7 @@ async function activate(context) {
     }
 
     shuttingDown = false;
+    registerIndentationConversion(context);
 
     const enabledServers = readProjectSettings();
 
