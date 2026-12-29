@@ -29,8 +29,12 @@
     "languages": [
       {
         "id": "gate",
-        "aliases": ["GATE"],
-        "extensions": [".gate"],
+        "aliases": [
+          "GATE"
+        ],
+        "extensions": [
+          ".gate"
+        ],
         "icon": {
           "light": "images/gate_icon.png",
           "dark": "images/gate_icon.png"
@@ -38,8 +42,12 @@
       },
       {
         "id": "gatepp",
-        "aliases": ["GATE++"],
-        "extensions": [".gatepp"],
+        "aliases": [
+          "GATE++"
+        ],
+        "extensions": [
+          ".gatepp"
+        ],
         "icon": {
           "light": "images/gatepp_icon.png",
           "dark": "images/gatepp_icon.png"
@@ -47,8 +55,12 @@
       },
       {
         "id": "door",
-        "aliases": ["GATE++ Header"],
-        "extensions": [".door"],
+        "aliases": [
+          "GATE++ Header"
+        ],
+        "extensions": [
+          ".door"
+        ],
         "icon": {
           "light": "images/gatepp_icon.png",
           "dark": "images/gatepp_icon.png"
@@ -73,33 +85,38 @@
       }
     ],
     "configuration": {
-        "title": "GATE/GATE++",
-        "properties": {
-            "gate-gatepp.enableGateLspConnection": {
-                "type": "boolean",
-                "default": true,
-                "description": "Enable the connection to the GATE Language Server."
-            },
-            "gate-gatepp.enableGateppLspConnection": {
-                "type": "boolean",
-                "default": true,
-                "description": "Enable the connection to the GATE++ Language Server."
-            },
-            "gate-gatepp.gateLspPort": {
-                "type": "number",
-                "default": 6100,
-                "minimum": 1,
-                "maximum": 65535,
-                "description": "TCP port used to connect to the GATE Language Server."
-            },
-            "gate-gatepp.gateppLspPort": {
-                "type": "number",
-                "default": 6105,
-                "minimum": 1,
-                "maximum": 65535,
-                "description": "TCP port used to connect to the GATE++ Language Server."
-            }
+      "title": "GATE/GATE++",
+      "properties": {
+        "gate-gatepp.enableGateLspConnection": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable the connection to the GATE Language Server."
+        },
+        "gate-gatepp.enableGateppLspConnection": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable the connection to the GATE++ Language Server."
+        },
+        "gate-gatepp.gateLspPort": {
+          "type": "number",
+          "default": 6100,
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "TCP port used to connect to the GATE Language Server."
+        },
+        "gate-gatepp.gateppLspPort": {
+          "type": "number",
+          "default": 6105,
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "TCP port used to connect to the GATE++ Language Server."
+        },
+        "gate-gatepp.enableWireLogging": {
+          "type": "boolean",
+          "default": false,
+          "description": "Log complete LSP protocol messages, including document text. Enable only when debugging."
         }
+      }
     }
   },
   "scripts": {
