@@ -347,7 +347,7 @@ function createServerOptions(serverName, port, wireLoggingEnabled) {
 }
 
 function createClientOptions(serverName, state) {
-    const restartTimes = [];
+    const restartTimes = state.restartTimes;
 
     return {
         documentSelector: [
@@ -490,7 +490,7 @@ async function disposeClient(record) {
 }
 
 async function startServer(server, state) {
-    if (shuttingDown || state.retrying) {
+    if (shuttingDown) {
         return;
     }
 
