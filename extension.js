@@ -17,6 +17,7 @@ const path = require('path');
 
 let shuttingDown = false;
 let clients = [];
+const sockets = new Set();
 
 const outputs = {};
 const wireOutputs = {};
@@ -211,6 +212,7 @@ function createServerOptions(serverName, port, wireLoggingEnabled) {
                         port
                     });
 
+                    sockets.add(socket);
                     let connected = false;
 
                     socket.once('connect', () => {
@@ -295,6 +297,8 @@ function createServerOptions(serverName, port, wireLoggingEnabled) {
                     });
 
                     socket.on('close', hadError => {
+                        sockets.delete(socket);
+
                         if (connected) {
                             log(
                                 serverName,
@@ -604,6 +608,12 @@ async function activate(context) {
 
 async function deactivate() {
     shuttingDown = true;
+
+    // Interrupt pending TCP connects and unresponsive initializations so start()
+    // can settle before each LanguageClient is disposed.
+    for (const socket of sockets) {
+        socket.destroy();
+    }
 
     const activeClients = [...clients];
 
