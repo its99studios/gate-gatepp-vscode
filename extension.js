@@ -618,7 +618,14 @@ function registerIndentationConversion(context) {
                 return;
             }
 
-            const tabSize = Math.max(1, Number(event.document.getOptions().tabSize) || 4);
+            const editorConfig = vscode.workspace.getConfiguration('editor', {
+                uri: event.document.uri,
+                languageId: event.document.languageId
+            });
+            const configuredTabSize = editorConfig.get('tabSize', 4);
+            const tabSize = typeof configuredTabSize === 'number'
+                ? Math.max(1, configuredTabSize)
+                : 4;
             const edits = [];
 
             for (let lineNumber = 0; lineNumber < event.document.lineCount; lineNumber++) {
