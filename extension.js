@@ -3,7 +3,9 @@ const vscode = require('vscode');
 
 const {
     LanguageClient,
-    Trace
+    Trace,
+    ErrorAction,
+    CloseAction
 } = require('vscode-languageclient/node');
 
 const HOST = '127.0.0.1';
@@ -245,6 +247,19 @@ function createServerOptions(serverName, port) {
                             return;
                         }
 
+                        if (
+                            error.code === 'ECONNRESET' ||
+                            error.code === 'ECONNREFUSED' ||
+                            error.code === 'EPIPE'
+                        ) {
+                            log(
+                                serverName,
+                                `TCP connection interrupted (${error.code}).`
+                            );
+
+                            return;
+                        }
+
                         logError(serverName, 'TCP socket error.', error);
                     });
 
@@ -305,6 +320,44 @@ function createClientOptions(serverName) {
         ],
 
         outputChannel: outputs[serverName],
+
+        errorHandler: {
+            error(error, message, count) {
+                if (
+                    error?.code === 'ECONNRESET' ||
+                    error?.code === 'ECONNREFUSED' ||
+                    error?.code === 'EPIPE'
+                ) {
+                    log(
+                        serverName,
+                        `Connection interrupted (${error.code}). Waiting for Godot...`
+                    );
+
+                    return ErrorAction.Continue;
+                }
+
+                logError(
+                    serverName,
+                    `Language server error (occurrence ${count}).`,
+                    error
+                );
+
+                return ErrorAction.Continue;
+            },
+
+            closed() {
+                if (shuttingDown) {
+                    return CloseAction.DoNotRestart;
+                }
+
+                log(
+                    serverName,
+                    'Language server connection closed. Waiting for Godot to restart...'
+                );
+
+                return CloseAction.Restart;
+            }
+        },
 
         middleware: {
             didOpen(document, next) {
