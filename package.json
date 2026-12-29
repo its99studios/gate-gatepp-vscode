@@ -115,6 +115,11 @@
           "type": "boolean",
           "default": false,
           "description": "Log complete LSP protocol messages, including document text. Enable only when debugging."
+        },
+        "gate-gatepp.convertIndentationToTabsOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Convert leading indentation to tabs when saving GATE, GATE++, and Door Header files."
         }
       }
     },
@@ -127,24 +132,7 @@
         "command": "gate-gatepp.retryGateppConnection",
         "title": "GATE++: Retry Language Server Connection"
       }
-    ],
-    "configurationDefaults": {
-      "[gate]": {
-        "editor.insertSpaces": false,
-        "editor.detectIndentation": false,
-        "editor.tabSize": 4
-      },
-      "[gatepp]": {
-        "editor.insertSpaces": false,
-        "editor.detectIndentation": false,
-        "editor.tabSize": 4
-      },
-      "[door]": {
-        "editor.insertSpaces": false,
-        "editor.detectIndentation": false,
-        "editor.tabSize": 4
-      }
-    }
+    ]
   },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
