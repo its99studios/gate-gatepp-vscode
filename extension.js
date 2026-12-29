@@ -333,7 +333,10 @@ function createClientOptions(serverName) {
                         `Connection interrupted (${error.code}). Waiting for Godot...`
                     );
 
-                    return ErrorAction.Continue;
+                    return {
+                        action: ErrorAction.Continue,
+                        handled: true
+                    };
                 }
 
                 logError(
@@ -342,7 +345,9 @@ function createClientOptions(serverName) {
                     error
                 );
 
-                return ErrorAction.Continue;
+                return {
+                    action: ErrorAction.Continue
+                };
             },
 
             closed() {
@@ -355,7 +360,10 @@ function createClientOptions(serverName) {
                     'Language server connection closed. Waiting for Godot to restart...'
                 );
 
-                return CloseAction.Restart;
+                return {
+                    action: CloseAction.Restart,
+                    handled: true
+                };
             }
         },
 
