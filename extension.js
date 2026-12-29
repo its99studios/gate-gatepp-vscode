@@ -3,19 +3,19 @@ const vscode = require('vscode');
 
 const {
     LanguageClient,
-    Trace,
     ErrorAction,
     CloseAction
 } = require('vscode-languageclient/node');
 
 const HOST = '127.0.0.1';
 const RETRY_INTERVAL_MS = 1000;
+const MAX_RESTARTS = 5;
+const RESTART_WINDOW_MS = 60_000;
 
 const fs = require('fs');
 const path = require('path');
 
 let shuttingDown = false;
-
 let clients = [];
 
 const outputs = {};
@@ -59,7 +59,17 @@ function readProjectSettings() {
         return null;
     }
 
-    const contents = fs.readFileSync(projectPath, 'utf8');
+    let contents;
+
+    try {
+        contents = fs.readFileSync(projectPath, 'utf8');
+    } catch (error) {
+        console.error(`GATE/GATE++: Failed to read ${projectPath}.`, error);
+        vscode.window.showErrorMessage(
+            `GATE/GATE++: Could not read project settings: ${error.message}`
+        );
+        return null;
+    }
 
     function getSetting(section, key, defaultValue = false) {
         let currentSection = '';
@@ -100,6 +110,8 @@ function readProjectSettings() {
         return defaultValue;
     }
 
+    log('gate', `Using Godot project settings: ${projectPath}`);
+
     return {
         gate: getSetting('gate', 'lsp/enabled'),
         gatepp: getSetting('gatepp', 'lsp/enabled')
@@ -121,6 +133,7 @@ function logError(serverName, message, error) {
 }
 
 // Reassembles LSP messages from potentially fragmented TCP chunks.
+// Full message bodies are logged only when the user explicitly enables wire logging.
 function createWireLogger(serverName, direction) {
     const wireOutput = wireOutputs[serverName];
     let pending = Buffer.alloc(0);
@@ -148,14 +161,24 @@ function createWireLogger(serverName, direction) {
 
             if (!match) {
                 wireOutput?.error(
-                `[${direction}] Invalid LSP header:\n${header}`
-            );
+                    `[${direction}] Invalid LSP header:\n${header}`
+                );
 
                 pending = pending.subarray(separator + 4);
                 continue;
             }
 
             const length = Number(match[1]);
+
+            if (!Number.isSafeInteger(length) || length < 0) {
+                wireOutput?.error(
+                    `[${direction}] Invalid LSP Content-Length: ${match[1]}`
+                );
+
+                pending = pending.subarray(separator + 4);
+                continue;
+            }
+
             const bodyStart = separator + 4;
             const messageEnd = bodyStart + length;
 
@@ -176,7 +199,7 @@ function createWireLogger(serverName, direction) {
     };
 }
 
-function createServerOptions(serverName, port) {
+function createServerOptions(serverName, port, wireLoggingEnabled) {
     return async () => {
         let loggedUnavailable = false;
 
@@ -195,44 +218,46 @@ function createServerOptions(serverName, port) {
 
                         log(serverName, `Connected to ${HOST}:${port}.`);
 
-                        const logIncoming = createWireLogger(
-                            serverName,
-                            `${serverName.toUpperCase()} → VS CODE`
-                        );
+                        if (wireLoggingEnabled) {
+                            const logIncoming = createWireLogger(
+                                serverName,
+                                `${serverName.toUpperCase()} → VS CODE`
+                            );
 
-                        const logOutgoing = createWireLogger(
-                            serverName,
-                            `VS CODE → ${serverName.toUpperCase()}`
-                        );
+                            const logOutgoing = createWireLogger(
+                                serverName,
+                                `VS CODE → ${serverName.toUpperCase()}`
+                            );
 
-                        socket.on('data', logIncoming);
+                            socket.on('data', logIncoming);
 
-                        const originalWrite = socket.write.bind(socket);
+                            const originalWrite = socket.write.bind(socket);
 
-                        socket.write = function (...args) {
-                            const chunk = args[0];
-                            const encoding = typeof args[1] === 'string'
-                                ? args[1]
-                                : undefined;
+                            socket.write = function (...args) {
+                                const chunk = args[0];
+                                const encoding = typeof args[1] === 'string'
+                                    ? args[1]
+                                    : undefined;
 
-                            if (
-                                typeof chunk === 'string' ||
-                                Buffer.isBuffer(chunk) ||
-                                ArrayBuffer.isView(chunk)
-                            ) {
-                                logOutgoing(
-                                    typeof chunk === 'string'
-                                        ? Buffer.from(chunk, encoding)
-                                        : Buffer.from(
-                                            chunk.buffer || chunk,
-                                            chunk.byteOffset || 0,
-                                            chunk.byteLength
-                                        )
-                                );
-                            }
+                                if (
+                                    typeof chunk === 'string' ||
+                                    Buffer.isBuffer(chunk) ||
+                                    ArrayBuffer.isView(chunk)
+                                ) {
+                                    logOutgoing(
+                                        typeof chunk === 'string'
+                                            ? Buffer.from(chunk, encoding)
+                                            : Buffer.from(
+                                                chunk.buffer || chunk,
+                                                chunk.byteOffset || 0,
+                                                chunk.byteLength
+                                            )
+                                    );
+                                }
 
-                            return originalWrite(...args);
-                        };
+                                return originalWrite(...args);
+                            };
+                        }
 
                         resolve({
                             reader: socket,
@@ -261,6 +286,12 @@ function createServerOptions(serverName, port) {
                         }
 
                         logError(serverName, 'TCP socket error.', error);
+                    });
+
+                    socket.once('close', () => {
+                        if (!connected) {
+                            reject(new Error('TCP socket closed before connecting.'));
+                        }
                     });
 
                     socket.on('close', hadError => {
@@ -311,6 +342,8 @@ function createServerOptions(serverName, port) {
 }
 
 function createClientOptions(serverName) {
+    const restartTimes = [];
+
     return {
         documentSelector: [
             {
@@ -346,18 +379,48 @@ function createClientOptions(serverName) {
                 );
 
                 return {
-                    action: ErrorAction.Continue
+                    action: ErrorAction.Shutdown
                 };
             },
 
             closed() {
                 if (shuttingDown) {
-                    return CloseAction.DoNotRestart;
+                    return {
+                        action: CloseAction.DoNotRestart,
+                        handled: true
+                    };
                 }
+
+                const now = Date.now();
+
+                while (
+                    restartTimes.length &&
+                    now - restartTimes[0] > RESTART_WINDOW_MS
+                ) {
+                    restartTimes.shift();
+                }
+
+                if (restartTimes.length >= MAX_RESTARTS) {
+                    log(
+                        serverName,
+                        `Restart limit reached (${MAX_RESTARTS} in ${RESTART_WINDOW_MS / 1000}s). Automatic restarts stopped.`
+                    );
+
+                    vscode.window.showWarningMessage(
+                        `${serverName} Language Server stopped restarting after repeated connection failures. Reload the VS Code window to try again.`
+                    );
+
+                    return {
+                        action: CloseAction.DoNotRestart,
+                        handled: true
+                    };
+                }
+
+                restartTimes.push(now);
 
                 log(
                     serverName,
-                    'Language server connection closed. Waiting for Godot to restart...'
+                    `Language server connection closed. Restarting (${restartTimes.length}/${MAX_RESTARTS} in the last minute)...`
                 );
 
                 return {
@@ -409,6 +472,20 @@ function createClientOptions(serverName) {
     };
 }
 
+async function disposeClient(record) {
+    if (record.disposed) {
+        return;
+    }
+
+    record.disposed = true;
+
+    try {
+        await record.client.dispose();
+    } catch (error) {
+        logError(record.serverName, 'Error disposing language client.', error);
+    }
+}
+
 async function activate(context) {
     for (const serverName of ['gate', 'gatepp']) {
         outputs[serverName] = vscode.window.createOutputChannel(
@@ -433,13 +510,14 @@ async function activate(context) {
 
     if (!enabledServers) {
         vscode.window.showWarningMessage(
-            'GATE/GATE++: No Godot project.godot found in the workspace.'
+            'GATE/GATE++: No readable Godot project.godot found in the workspace.'
         );
 
         return;
     }
 
     const config = vscode.workspace.getConfiguration('gate-gatepp');
+    const wireLoggingEnabled = config.get('enableWireLogging', false);
 
     const servers = [
         {
@@ -457,6 +535,11 @@ async function activate(context) {
             projectEnabled: enabledServers.gatepp
         }
     ];
+
+    if (wireLoggingEnabled) {
+        log('gate', 'Full LSP wire logging is enabled. Protocol bodies may contain source code.');
+        log('gatepp', 'Full LSP wire logging is enabled. Protocol bodies may contain source code.');
+    }
 
     for (const server of servers) {
         if (!server.connectionEnabled) {
@@ -480,33 +563,41 @@ async function activate(context) {
         const client = new LanguageClient(
             server.id,
             `${server.name} Language Server`,
-            createServerOptions(server.id, server.port),
+            createServerOptions(server.id, server.port, wireLoggingEnabled),
             createClientOptions(server.id)
         );
 
-        client.setTrace(Trace.Verbose);
-        clients.push(client);
+        const record = {
+            client,
+            serverName: server.id,
+            startPromise: null,
+            disposed: false
+        };
+
+        clients.push(record);
 
         log(server.id, 'Starting language client...');
 
-        client.start()
+        record.startPromise = client.start()
             .then(() => {
                 log(server.id, 'Language client started successfully.');
             })
-            .catch(error => {
-                if (shuttingDown) {
-                    return;
+            .catch(async error => {
+                clients = clients.filter(item => item !== record);
+
+                if (!shuttingDown) {
+                    logError(
+                        server.id,
+                        'Failed to start language client.',
+                        error
+                    );
+
+                    vscode.window.showErrorMessage(
+                        `${server.name} Language Server failed: ${error.message}`
+                    );
                 }
 
-                logError(
-                    server.id,
-                    'Failed to start language client.',
-                    error
-                );
-
-                vscode.window.showErrorMessage(
-                    `${server.name} Language Server failed: ${error.message}`
-                );
+                await disposeClient(record);
             });
     }
 }
@@ -514,13 +605,19 @@ async function activate(context) {
 async function deactivate() {
     shuttingDown = true;
 
-    for (const client of clients) {
+    const activeClients = [...clients];
+
+    await Promise.all(activeClients.map(async record => {
+        // Let a pending start settle before disposing the client. The connection
+        // retry loop observes shuttingDown and exits instead of racing stop().
         try {
-            await client.stop();
-        } catch (error) {
-            console.error('Error stopping language client:', error);
+            await record.startPromise;
+        } catch {
+            // Startup errors are reported by the start handler above.
         }
-    }
+
+        await disposeClient(record);
+    }));
 
     clients = [];
 }
