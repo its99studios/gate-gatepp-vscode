@@ -178,7 +178,7 @@
       "patterns": [
         {
           "name": "keyword.control.gatepp",
-          "match": "\\\\b(?:tick|let|include|incomplete|pub|priv|versioning|transformer|part|whole|additive)\\\\b"
+          "match": "\\b(?:tick|let|include|incomplete|pub|priv|versioning|transformer|part|whole|additive)\\b"
         }
       ]
     },
@@ -196,7 +196,7 @@
     },
     "versioning-declarations": {
       "name": "meta.declaration.versioning.gatepp",
-      "match": "\\\\b(versioning)\\\\s+([A-Za-z_][A-Za-z0-9_]*)\\\\s*(?=\\\\()",
+      "match": "\\b(versioning)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()",
       "captures": {
         "1": {
           "name": "keyword.declaration.versioning.gatepp"
@@ -208,7 +208,7 @@
     },
     "transformer-declarations": {
       "name": "meta.declaration.transformer.gatepp",
-      "match": "\\\\b(transformer)\\\\s+(part|whole|additive)\\\\s+([A-Za-z_][A-Za-z0-9_]*)\\\\s+([A-Za-z_][A-Za-z0-9_]*)\\\\s*->",
+      "match": "\\b(transformer)\\s+(part|whole|additive)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*->",
       "captures": {
         "1": {
           "name": "keyword.declaration.transformer.gatepp"
