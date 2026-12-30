@@ -23,7 +23,8 @@
   "main": "extension.js",
   "activationEvents": [
     "onLanguage:gate",
-    "onLanguage:gatepp"
+    "onLanguage:gatepp",
+    "onLanguage:door"
   ],
   "contributes": {
     "languages": [
