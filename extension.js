@@ -350,12 +350,15 @@ function createClientOptions(serverName, state) {
     const restartTimes = state.restartTimes;
 
     return {
-        documentSelector: [
-            {
+        documentSelector: serverName === 'gate'
+            ? ['gate', 'gatepp', 'door'].map(language => ({
                 scheme: 'file',
-                language: serverName
-            }
-        ],
+                language
+            }))
+            : ['gatepp', 'door'].map(language => ({
+                scheme: 'file',
+                language
+            })),
 
         outputChannel: outputs[serverName],
 
@@ -726,7 +729,9 @@ async function activate(context) {
             name: 'GATE++',
             port: config.get('gateppLspPort', 6105),
             connectionEnabled: config.get('enableGateppLspConnection', true),
-            projectEnabled: enabledServers.gatepp
+            // GATE's LSP hosts GATE++ dialects whenever it is enabled. Keep the
+            // standalone GATE++ server as a fallback, never a second owner.
+            projectEnabled: enabledServers.gatepp && !enabledServers.gate
         }
     ];
 
@@ -739,7 +744,9 @@ async function activate(context) {
         if (!server.connectionEnabled) {
             log(server.id, 'Connection disabled in VS Code settings. Skipping startup.');
         } else if (!server.projectEnabled) {
-            log(server.id, 'LSP disabled in Godot project settings. Skipping startup.');
+            log(server.id, server.id === 'gatepp' && enabledServers.gate
+                ? 'Using GATE as the shared LSP host. Skipping the standalone GATE++ server.'
+                : 'LSP disabled in Godot project settings. Skipping startup.');
         } else {
             log(server.id, 'LSP connection enabled.');
         }
