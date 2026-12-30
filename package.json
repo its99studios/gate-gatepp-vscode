@@ -91,26 +91,26 @@
         "gate-gatepp.enableGateLspConnection": {
           "type": "boolean",
           "default": true,
-          "description": "Enable the connection to the GATE Language Server."
+          "description": "Enable the shared GATE LSP host for GATE, GATE++, and Door Header documents."
         },
         "gate-gatepp.enableGateppLspConnection": {
           "type": "boolean",
           "default": true,
-          "description": "Enable the connection to the GATE++ Language Server."
+          "description": "Enable the standalone GATE++ LSP connection when the shared GATE LSP host is not active."
         },
         "gate-gatepp.gateLspPort": {
           "type": "number",
           "default": 6100,
           "minimum": 1,
           "maximum": 65535,
-          "description": "TCP port used to connect to the GATE Language Server."
+          "description": "TCP port used by the shared GATE LSP host."
         },
         "gate-gatepp.gateppLspPort": {
           "type": "number",
           "default": 6105,
           "minimum": 1,
           "maximum": 65535,
-          "description": "TCP port used to connect to the GATE++ Language Server."
+          "description": "TCP port used by the standalone GATE++ LSP fallback."
         },
         "gate-gatepp.enableWireLogging": {
           "type": "boolean",
